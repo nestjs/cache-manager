@@ -134,6 +134,7 @@ export function createCacheManager(): Provider {
             ttl: options.ttl,
             refreshThreshold: options.refreshThreshold,
             nonBlocking: options.nonBlocking,
+            cacheId: options.cacheId,
           });
 
       // With no stores (or an empty array), cache-manager uses its own default store.
