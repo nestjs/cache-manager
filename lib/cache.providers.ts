@@ -1,10 +1,16 @@
-import { Provider } from '@nestjs/common';
+import { Logger, Provider } from '@nestjs/common';
 import { createCache } from 'cache-manager';
 import type { Cacheable } from 'cacheable';
 import Keyv, { type KeyvStoreAdapter } from 'keyv';
 import { CACHE_MANAGER } from './cache.constants.js';
 import { MODULE_OPTIONS_TOKEN } from './cache.module-definition.js';
 import { CacheManagerOptions } from './interfaces/cache-manager.interface.js';
+import { BoundedMap } from './stores/bounded-map.js';
+
+/**
+ * Default maximum number of entries in the default in-memory store.
+ */
+const DEFAULT_MAX_SIZE = 5000;
 
 function isCacheable(store: any): store is Cacheable {
   return (
@@ -28,6 +34,49 @@ function isKeyvInstance(store: unknown): store is Keyv {
     typeof (store as Keyv).delete === 'function' &&
     typeof (store as Keyv).clear === 'function' &&
     typeof (store as Keyv).disconnect === 'function'
+  );
+}
+
+function resolveMaxSize(max: number | undefined): number {
+  if (max === undefined) {
+    return DEFAULT_MAX_SIZE;
+  }
+  if (max === Infinity || (Number.isInteger(max) && max >= 0)) {
+    return max === 0 ? Infinity : max;
+  }
+  Logger.warn(
+    `Invalid "max" cache option: ${String(max)}. Use a non-negative integer, or 0 or Infinity for no limit. ` +
+      `Using the default of ${DEFAULT_MAX_SIZE} entries.`,
+    'CacheModule',
+  );
+  return DEFAULT_MAX_SIZE;
+}
+
+/**
+ * Replaces the `Map` behind cache-manager's default Keyv store with a
+ * `BoundedMap`. The Keyv instance itself (and so how values are stored) stays
+ * the same.
+ */
+function limitDefaultStoreSize(
+  cacheManager: ReturnType<typeof createCache>,
+  max: number | undefined,
+) {
+  const maxSize = resolveMaxSize(max);
+  if (maxSize === Infinity) {
+    return;
+  }
+  const defaultStore = (cacheManager as { stores?: Keyv[] }).stores?.[0];
+  if (defaultStore?.store instanceof Map && defaultStore.store.size === 0) {
+    const boundedMap = new BoundedMap(maxSize);
+    defaultStore.store = boundedMap;
+    if (defaultStore.store === boundedMap) {
+      return;
+    }
+  }
+  Logger.warn(
+    'Could not limit the size of the default in-memory cache store with this version of "cache-manager". ' +
+      'Pass a store with a size limit in the "stores" option instead.',
+    'CacheModule',
   );
 }
 
@@ -87,6 +136,11 @@ export function createCacheManager(): Provider {
             nonBlocking: options.nonBlocking,
             cacheId: options.cacheId,
           });
+
+      // With no stores (or an empty array), cache-manager uses its own default store.
+      if (!stores?.length) {
+        limitDefaultStoreSize(cacheManager, options.max);
+      }
 
       // Disconnect in `onApplicationShutdown`, after the HTTP server has closed
       // and after the `onModuleDestroy` phase, where workers drain: work still

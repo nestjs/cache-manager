@@ -33,6 +33,17 @@ export interface CacheManagerOptions extends Omit<
    */
   refreshThreshold?: number;
   /**
+   * Maximum number of entries kept by the default in-memory store, used when
+   * `stores` isn't set. When the limit is reached, adding a new entry removes the
+   * oldest one. Default is `5000`. Set it to `0` or `Infinity` for no limit. Any
+   * other value that isn't a non-negative integer logs a warning and uses the
+   * default.
+   *
+   * Has no effect when `stores` is set: configure the size limit on those stores
+   * instead (for example `lruSize` of `KeyvCacheableMemory` from `cacheable`).
+   */
+  max?: number;
+  /**
    * Default is false.
    * If set to true, the system will not block when using multiple stores.
    * For more information on how this affects function types, visit [documentation](https://www.npmjs.com/package/cache-manager#options).
