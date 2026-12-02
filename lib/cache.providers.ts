@@ -44,9 +44,12 @@ function resolveMaxSize(max: number | undefined): number {
   if (max === Infinity || (Number.isInteger(max) && max >= 0)) {
     return max === 0 ? Infinity : max;
   }
-  throw new Error(
-    `Invalid "max" cache option: ${max}. Use a non-negative integer, or 0 or Infinity for no limit.`,
+  Logger.warn(
+    `Invalid "max" cache option: ${String(max)}. Use a non-negative integer, or 0 or Infinity for no limit. ` +
+      `Using the default of ${DEFAULT_MAX_SIZE} entries.`,
+    'CacheModule',
   );
+  return DEFAULT_MAX_SIZE;
 }
 
 /**
@@ -133,7 +136,8 @@ export function createCacheManager(): Provider {
             nonBlocking: options.nonBlocking,
           });
 
-      if (!stores) {
+      // With no stores (or an empty array), cache-manager uses its own default store.
+      if (!stores?.length) {
         limitDefaultStoreSize(cacheManager, options.max);
       }
 

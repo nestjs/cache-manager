@@ -35,7 +35,9 @@ export interface CacheManagerOptions extends Omit<
   /**
    * Maximum number of entries kept by the default in-memory store, used when
    * `stores` isn't set. When the limit is reached, adding a new entry removes the
-   * oldest one. Default is `5000`. Set it to `0` or `Infinity` for no limit.
+   * oldest one. Default is `5000`. Set it to `0` or `Infinity` for no limit. Any
+   * other value that isn't a non-negative integer logs a warning and uses the
+   * default.
    *
    * Has no effect when `stores` is set: configure the size limit on those stores
    * instead (for example `lruSize` of `KeyvCacheableMemory` from `cacheable`).

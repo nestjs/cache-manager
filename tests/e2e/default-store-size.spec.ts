@@ -1,4 +1,4 @@
-import { DynamicModule, INestApplication } from '@nestjs/common';
+import { DynamicModule, INestApplication, Logger } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { Server } from 'net';
 import request from 'supertest';
@@ -102,11 +102,30 @@ describe('Default in-memory store size', () => {
     expect(value?.date).toBeInstanceOf(Date);
   });
 
-  it.each([-1, 1.5, NaN])('should reject an invalid "max" (%s)', async max => {
-    await expect(
-      Test.createTestingModule({
-        imports: [CacheModule.register({ max })],
-      }).compile(),
-    ).rejects.toThrow('Invalid "max" cache option');
+  it('should limit the default store when "stores" is an empty array', async () => {
+    await createApp(CacheModule.register({ stores: [], max: 10 }));
+
+    await requestUniqueUrls(25);
+
+    expect(storeSize()).toBe(10);
   });
+
+  it.each([-1, 1.5, NaN, '100'])(
+    'should warn and use the default limit for an invalid "max" (%s)',
+    async max => {
+      const warn = vi.spyOn(Logger, 'warn').mockImplementation(() => {});
+      await createApp(CacheModule.register({ max: max as number }));
+
+      for (let i = 0; i < 5001; i++) {
+        await cacheManager.set(`key-${i}`, i);
+      }
+
+      expect(storeSize()).toBe(5000);
+      expect(warn).toHaveBeenCalledWith(
+        expect.stringContaining('Invalid "max" cache option'),
+        'CacheModule',
+      );
+      warn.mockRestore();
+    },
+  );
 });
