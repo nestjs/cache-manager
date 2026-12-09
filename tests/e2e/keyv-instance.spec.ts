@@ -1,11 +1,11 @@
 import Keyv from 'keyv';
-import Keyv6 from 'keyv6';
+import Keyv6, { KeyvMemoryAdapter } from 'keyv6';
 import { createCacheManager } from '../../lib/cache.providers';
 
 describe('Keyv instance detection', () => {
   it('should preserve a foreign Keyv-like instance instead of wrapping it again', async () => {
     const foreignKeyv = {
-      opts: {},
+      opts: { store: new Map() },
       hooks: {},
       stats: {},
       get: vi.fn(),
@@ -34,6 +34,18 @@ describe('Keyv instance detection', () => {
     });
 
     expect(cacheManager.stores[0]).toBe(keyv);
+  });
+
+  it('should wrap a store adapter that has `hooks` and `stats` in a Keyv instance', async () => {
+    // Adapters built on hookified >= 3.2 have both, like Keyv 6's memory adapter.
+    const adapter = new KeyvMemoryAdapter(new Map());
+    const provider = createCacheManager();
+    const cacheManager = await provider.useFactory({
+      stores: [adapter],
+    });
+
+    expect(cacheManager.stores[0]).toBeInstanceOf(Keyv);
+    expect(cacheManager.stores[0].store).toBe(adapter);
   });
 
   it('should apply module namespace to a Keyv instance', async () => {
