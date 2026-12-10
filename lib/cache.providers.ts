@@ -23,12 +23,16 @@ function isCacheable(store: any): store is Cacheable {
 }
 
 function isKeyvInstance(store: unknown): store is Keyv {
-  // Keyv 6 instances have no `opts`; store adapters may have `hooks` but not `stats`.
+  // Store adapters built on hookified >= 3.2 (such as the @keyv/* 6.2 adapters)
+  // have `hooks` and `stats` too, so also check for `ttl`, which only Keyv
+  // instances have. Keyv 5.0 and 5.1 have no `ttl` but keep their store in
+  // `opts.store`; Keyv 6 instances have no `opts`.
   return (
     !!store &&
     typeof store === 'object' &&
     'hooks' in store &&
     'stats' in store &&
+    ('ttl' in store || 'store' in Object((store as { opts?: unknown }).opts)) &&
     typeof (store as Keyv).get === 'function' &&
     typeof (store as Keyv).set === 'function' &&
     typeof (store as Keyv).delete === 'function' &&
