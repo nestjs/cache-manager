@@ -53,7 +53,7 @@
     "@nestjs/testing": "12.7.3",
     "@types/node": "26.6.12",
     "@types/supertest": "7.2.1",
-    "cache-manager": "7.2.9",
+    "cache-manager": "7.2.12",
     "cacheable": "2.5.0",
     "husky": "9.1.7",
     "keyv": "5.6.0",
