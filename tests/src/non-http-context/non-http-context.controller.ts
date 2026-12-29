@@ -9,4 +9,8 @@ export class NonHttpContextController {
   getNumber() {
     return this.counter++;
   }
+
+  getNumberWithoutKey() {
+    return this.counter++;
+  }
 }
