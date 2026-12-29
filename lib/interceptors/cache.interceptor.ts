@@ -115,11 +115,16 @@ export class CacheInterceptor implements NestInterceptor {
     context: ExecutionContext,
   ): Promise<string | undefined | null> | string | undefined | null {
     const httpAdapter = this.httpAdapterHost.httpAdapter;
-    const isHttpApp = httpAdapter && !!httpAdapter.getRequestMethod;
+    // An HTTP app can also run handlers of other contexts (GraphQL, microservices,
+    // gateways), which have no HTTP request to build a key from.
+    const isHttpContext =
+      context.getType() === 'http' &&
+      httpAdapter &&
+      !!httpAdapter.getRequestMethod;
     const cacheMetadataOrFactory: string | CacheKeyFactory | undefined =
       this.reflector.get(CACHE_KEY_METADATA, context.getHandler()) ?? undefined;
 
-    if (!isHttpApp || cacheMetadataOrFactory) {
+    if (!isHttpContext || cacheMetadataOrFactory) {
       if (isCacheKeyFactory(cacheMetadataOrFactory)) {
         const cacheKey = cacheMetadataOrFactory(context);
         return cacheKey;

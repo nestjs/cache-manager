@@ -40,6 +40,34 @@ describe('Caching non-HTTP contexts', () => {
     },
   );
 
+  it.each([
+    ['rpc', undefined],
+    ['rpc', { method: 'GET', originalUrl: '/orders' }],
+    ['graphql', undefined],
+  ])(
+    'should not cache %s handlers without a key in an HTTP app (first argument: %j)',
+    async (type, firstArgument) => {
+      const interceptor = app.get(CacheInterceptor);
+      const controller = app.get(NonHttpContextController);
+      const context = new ExecutionContextHost(
+        [firstArgument, {}],
+        NonHttpContextController,
+        controller.getNumberWithoutKey,
+      );
+      context.setType(type);
+      const next = {
+        handle: () => defer(() => of(controller.getNumberWithoutKey())),
+      };
+
+      await lastValueFrom(await interceptor.intercept(context, next));
+      await new Promise(resolve => setTimeout(resolve, 10));
+
+      expect(
+        await lastValueFrom(await interceptor.intercept(context, next)),
+      ).toBe(1);
+    },
+  );
+
   afterEach(async () => {
     await app.close();
   });
