@@ -57,6 +57,23 @@ function resolveMaxSize(max: number | undefined): number {
 }
 
 /**
+ * A TTL from an environment variable is a string. Keyv ignores a TTL that isn't
+ * a number, so entries would never expire.
+ */
+function resolveTtl(ttl: number | string | undefined): number | undefined {
+  const value = typeof ttl === 'string' ? Number(ttl.trim() || NaN) : ttl;
+  if (!Number.isNaN(value)) {
+    return value;
+  }
+  Logger.warn(
+    `Invalid "ttl" cache option: "${ttl}". Use a number of milliseconds. ` +
+      'Entries stored without a ttl of their own will never expire.',
+    'CacheModule',
+  );
+  return undefined;
+}
+
+/**
  * Replaces the `Map` behind cache-manager's default Keyv store with a
  * `BoundedMap`. The Keyv instance itself (and so how values are stored) stays
  * the same.
@@ -92,7 +109,8 @@ function limitDefaultStoreSize(
 export function createCacheManager(): Provider {
   return {
     provide: CACHE_MANAGER,
-    useFactory: async (options: CacheManagerOptions) => {
+    useFactory: async ({ ttl, ...moduleOptions }: CacheManagerOptions) => {
+      const options = { ...moduleOptions, ttl: resolveTtl(ttl) };
       const cachingFactory = async (
         store: Keyv | KeyvStoreAdapter | Cacheable,
         options: Omit<CacheManagerOptions, 'stores'>,
