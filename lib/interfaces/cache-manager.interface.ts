@@ -26,7 +26,8 @@ export interface CacheManagerOptions extends Omit<
    * Default time to live in milliseconds.
    * This is the maximum duration an item can remain in the cache before being removed.
    * A numeric string, such as the value of an environment variable, is converted to a
-   * number. Any other value that isn't a number logs a warning and is ignored.
+   * number. Any other string is passed on to `stores`, as some of them also read
+   * values like `"1h"`. Without `stores`, it logs a warning and is ignored.
    */
   ttl?: number;
   /**

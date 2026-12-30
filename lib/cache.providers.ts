@@ -60,10 +60,17 @@ function resolveMaxSize(max: number | undefined): number {
  * A TTL from an environment variable is a string. Keyv ignores a TTL that isn't
  * a number, so entries would never expire.
  */
-function resolveTtl(ttl: number | string | undefined): number | undefined {
+function resolveTtl(
+  ttl: number | string | undefined,
+  hasStores: boolean,
+): number | undefined {
   const value = typeof ttl === 'string' ? Number(ttl.trim() || NaN) : ttl;
   if (!Number.isNaN(value)) {
     return value;
+  }
+  if (hasStores && typeof ttl === 'string' && ttl.trim()) {
+    // Stores such as the ones from "cacheable" also read strings like "1h".
+    return ttl as unknown as number;
   }
   Logger.warn(
     `Invalid "ttl" cache option: "${ttl}". Use a number of milliseconds. ` +
@@ -109,8 +116,12 @@ function limitDefaultStoreSize(
 export function createCacheManager(): Provider {
   return {
     provide: CACHE_MANAGER,
-    useFactory: async ({ ttl, ...moduleOptions }: CacheManagerOptions) => {
-      const options = { ...moduleOptions, ttl: resolveTtl(ttl) };
+    useFactory: async (options: CacheManagerOptions) => {
+      // With no stores (or an empty array), cache-manager uses its own default store.
+      const hasStores = Array.isArray(options.stores)
+        ? options.stores.length > 0
+        : !!options.stores;
+      const ttl = resolveTtl(options.ttl, hasStores);
       const cachingFactory = async (
         store: Keyv | KeyvStoreAdapter | Cacheable,
         options: Omit<CacheManagerOptions, 'stores'>,
@@ -133,7 +144,7 @@ export function createCacheManager(): Provider {
         }
         const keyv = new Keyv({
           store,
-          ttl: options.ttl,
+          ttl,
           namespace: options.namespace,
         });
         return keyv;
@@ -150,17 +161,17 @@ export function createCacheManager(): Provider {
       const cacheManager = stores
         ? createCache({
             ...options,
+            ttl,
             stores: stores as Keyv[],
           })
         : createCache({
-            ttl: options.ttl,
+            ttl,
             refreshThreshold: options.refreshThreshold,
             nonBlocking: options.nonBlocking,
             cacheId: options.cacheId,
           });
 
-      // With no stores (or an empty array), cache-manager uses its own default store.
-      if (!stores?.length) {
+      if (!hasStores) {
         limitDefaultStoreSize(cacheManager, options.max);
       }
 
