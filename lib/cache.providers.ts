@@ -145,7 +145,9 @@ export function createCacheManager(): Provider {
         const keyv = new Keyv({
           store,
           ttl,
-          namespace: options.namespace,
+          // Keyv overwrites the namespace of the adapter with its own, even with
+          // `undefined`, so pass the one the adapter was created with.
+          namespace: options.namespace || store.namespace,
         });
         return keyv;
       };
