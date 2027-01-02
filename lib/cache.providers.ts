@@ -93,7 +93,9 @@ function limitDefaultStoreSize(
   if (maxSize === Infinity) {
     return;
   }
-  const defaultStore = (cacheManager as { stores?: Keyv[] }).stores?.[0];
+  const keyv = (cacheManager as { stores?: Keyv[] }).stores?.[0];
+  // Keyv 6, used by cache-manager 8, keeps the `Map` in a memory adapter.
+  const defaultStore = keyv?.store instanceof Map ? keyv : keyv?.store;
   if (defaultStore?.store instanceof Map && defaultStore.store.size === 0) {
     const boundedMap = new BoundedMap(maxSize);
     defaultStore.store = boundedMap;
